@@ -70,7 +70,15 @@ public class MailService {
         javaMailSender.send(message);
     }
 
-    public Optional<EmailVerification> checkMail(String mail){
-       return repository.findByEmail(mail);
+    // 저장된 인증번호와 같은지 확인
+    public boolean verifyCode(String mail, int authNum) {
+        return repository.findByEmail(mail)
+                .map(verification -> verification.getAuthNum() == authNum)
+                .orElse(false);
+    }
+
+    // 사용한 인증번호는 다시 쓸 수 없게 삭제
+    public void removeCode(String mail) {
+        repository.findByEmail(mail).ifPresent(repository::delete);
     }
 }

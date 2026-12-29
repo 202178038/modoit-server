@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import project.self_development.routine.dto.PasswordResetRequestDto;
 import project.self_development.routine.dto.UserLoginRequestDto;
 import project.self_development.routine.dto.UserLoginResponseDto;
 import project.self_development.routine.dto.UserResponseDto;
@@ -42,7 +43,7 @@ public class UserController {
         return ResponseEntity.ok("로그아웃 했습니다.");
     }
     @PostMapping("/password-reset")
-    public ResponseEntity<?> resetPassword(@Valid @RequestBody UserLoginRequestDto dto){
+    public ResponseEntity<?> resetPassword(@Valid @RequestBody PasswordResetRequestDto dto){
         UserResponseDto userResponseDto = userService.ResetPassword(dto);
         if(userResponseDto == null){
             return ResponseEntity.status(400).body("비밀번호 재설정 과정에서 문제가 발생하였습니다.");

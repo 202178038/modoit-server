@@ -11,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.stereotype.Service;
 import project.self_development.routine.domain.User;
+import project.self_development.routine.dto.PasswordResetRequestDto;
 import project.self_development.routine.dto.UserLoginRequestDto;
 import project.self_development.routine.dto.UserLoginResponseDto;
 import project.self_development.routine.dto.UserResponseDto;
@@ -27,6 +28,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
+    private final MailService mailService;
 
     public UserResponseDto signup(UserSignupRequestDto dto){
         if(userRepository.findByEmail(dto.getEmail()).isPresent()){
@@ -63,7 +65,11 @@ public class UserService {
         return new UserLoginResponseDto(user, loginStatus);
     }
 
-    public UserResponseDto ResetPassword(UserLoginRequestDto dto) {
+    public UserResponseDto ResetPassword(PasswordResetRequestDto dto) {
+        // 이메일로 받은 인증번호가 맞을 때만 비밀번호를 바꾼다
+        if (!mailService.verifyCode(dto.getEmail(), dto.getAuthNum())) {
+            throw new IllegalArgumentException("인증번호가 올바르지 않습니다.");
+        }
         Optional<User> userByEmail = userRepository.findByEmail(dto.getEmail());
         if(userByEmail.isEmpty()){
             throw new UsernameNotFoundException("해당 이메일의 사용자를 찾을 수 없습니다: " + dto.getEmail());
@@ -71,6 +77,7 @@ public class UserService {
         User user = userByEmail.get();
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         userRepository.save(user);
+        mailService.removeCode(dto.getEmail());
 
         return new UserResponseDto(user);
     }

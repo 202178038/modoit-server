@@ -8,12 +8,9 @@ import org.springframework.stereotype.Controller;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import project.self_development.routine.domain.EmailVerification;
 import project.self_development.routine.dto.EmailDto;
 import project.self_development.routine.dto.EmailRequestDto;
 import project.self_development.routine.service.MailService;
-
-import java.util.Optional;
 
 @Controller
 @AllArgsConstructor
@@ -28,10 +25,7 @@ public class EmailController {
 
     @PostMapping("/email-check")
     public ResponseEntity<?> verify(@Valid @RequestBody EmailDto emailDto) {
-        Optional<EmailVerification> emailVerification = mailService.checkMail(emailDto.getEmail());
-
-        if (emailVerification.isPresent() &&
-                emailVerification.get().getAuthNum() == emailDto.getAuthNum()) {
+        if (mailService.verifyCode(emailDto.getEmail(), emailDto.getAuthNum())) {
             return ResponseEntity.ok("인증이 완료되었습니다.");
         }
         return ResponseEntity.status(400).body("인증에 실패하였습니다.");
