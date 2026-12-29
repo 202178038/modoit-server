@@ -12,8 +12,9 @@ import project.self_development.routine.domain.EmailVerification;
 import project.self_development.routine.repository.EmailRepository;
 
 import java.io.UnsupportedEncodingException;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 import java.util.Optional;
-import java.util.Random;
 
 @Service
 @RequiredArgsConstructor
@@ -22,15 +23,16 @@ public class MailService {
     private final JavaMailSender javaMailSender;
     @Value("${spring.mail.username}")
     private String senderEmail;
-    private static final Random random = new Random();
-    private static int number;
+    private static final SecureRandom random = new SecureRandom();
+    private static final int EXPIRE_MINUTES = 5; // 인증번호 유효 시간
+    private static final int MAX_FAIL_COUNT = 5; // 틀릴 수 있는 횟수
 
-    public static void createNumber(){
-        number = random.nextInt(900000) + 100000; // 100000 ~ 999999
+    private int createNumber(){
+        return random.nextInt(900000) + 100000; // 100000 ~ 999999
     }
     @Transactional
     public MimeMessage CreateMail(String mail){
-        createNumber();
+        int number = createNumber();
         MimeMessage message = javaMailSender.createMimeMessage();
 
         try{
@@ -47,12 +49,15 @@ public class MailService {
             if(verification.isPresent()){
                 EmailVerification emailVerification = verification.get();
                 emailVerification.setAuthNum(number);
+                emailVerification.setCreatedAt(LocalDateTime.now());
+                emailVerification.setFailCount(0);
                 repository.save(emailVerification);
             }
             else{
                 EmailVerification entity = new EmailVerification();
                 entity.setEmail(mail);
                 entity.setAuthNum(number);
+                entity.setCreatedAt(LocalDateTime.now());
                 repository.save(entity);
             }
         } catch (MessagingException e){
@@ -70,11 +75,23 @@ public class MailService {
         javaMailSender.send(message);
     }
 
-    // 저장된 인증번호와 같은지 확인
+    // 인증번호가 맞는지 확인. 유효 시간이 지났거나 여러 번 틀렸으면 맞는 번호도 거절한다
+    @Transactional
     public boolean verifyCode(String mail, int authNum) {
-        return repository.findByEmail(mail)
-                .map(verification -> verification.getAuthNum() == authNum)
-                .orElse(false);
+        EmailVerification verification = repository.findByEmailForUpdate(mail).orElse(null);
+        if (verification == null || isExpired(verification) || verification.getFailCount() >= MAX_FAIL_COUNT) {
+            return false;
+        }
+        if (verification.getAuthNum() != authNum) {
+            verification.setFailCount(verification.getFailCount() + 1);
+            return false;
+        }
+        return true;
+    }
+
+    private boolean isExpired(EmailVerification verification) {
+        LocalDateTime createdAt = verification.getCreatedAt();
+        return createdAt == null || createdAt.plusMinutes(EXPIRE_MINUTES).isBefore(LocalDateTime.now());
     }
 
     // 사용한 인증번호는 다시 쓸 수 없게 삭제
