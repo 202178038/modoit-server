@@ -5,6 +5,7 @@ import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import project.self_development.routine.domain.EmailVerification;
@@ -19,7 +20,8 @@ import java.util.Random;
 public class MailService {
     private final EmailRepository repository;
     private final JavaMailSender javaMailSender;
-    private static final String senderEmail="${MAIL_USERNAME}";
+    @Value("${spring.mail.username}")
+    private String senderEmail;
     private static final Random random = new Random();
     private static int number;
 
